@@ -727,3 +727,136 @@ selected a storage mechanism:
 A strong frontend engineer considers persistence, performance, security,
 data ownership, synchronization, and failure handling before selecting
 storage.
+
+
+---
+
+# 15. Detailed Difference Tables (Interview Focus)
+
+## A. localStorage vs sessionStorage vs Cookies
+
+| Comparison point | localStorage | sessionStorage | Cookies |
+|---|---|---|---|
+| Primary purpose | Persistent client-side key-value data | Temporary tab-session key-value data | Small data shared with the server through HTTP |
+| Scope | Origin | Origin + top-level browsing context (tab) | Domain/host + path, subject to cookie rules |
+| Lifetime | Until cleared or removed | Usually until the page session ends | Session cookie or configured expiry |
+| Survives reload? | Yes | Yes | Yes, while valid |
+| Survives browser restart? | Usually yes | Normally no | Depends on expiry and browser session behavior |
+| Shared between tabs? | Yes, for the same origin | Normally no; separate tabs have separate sessions | Often yes when domain/path rules match |
+| Data format | Strings only | Strings only | Small name-value strings |
+| Typical capacity | Several MB per origin; browser-dependent | Several MB per origin; browser-dependent | About 4 KB per cookie |
+| JavaScript access | Yes | Yes | Usually yes, unless `HttpOnly` |
+| Sent automatically with HTTP requests? | No | No | Yes, when cookie scope and request rules match |
+| API behavior | Synchronous | Synchronous | `document.cookie` is synchronous; server sets cookies via headers |
+| Best suited for | Non-sensitive preferences | Tab-specific temporary workflow data | Server-managed sessions and small server-required values |
+| Main caution | XSS can read/modify values | XSS can read/modify values | CSRF risk because cookies may be sent automatically; configure attributes |
+
+**Key interview point:** `localStorage` and `sessionStorage` are both Web Storage APIs. Cookies are an HTTP mechanism as well as browser storage.
+
+## B. localStorage vs IndexedDB
+
+| Comparison point | localStorage | IndexedDB |
+|---|---|---|
+| Data model | String key-value pairs | Structured JavaScript data |
+| Data conversion | JSON serialization needed for objects | Structured values can be stored directly |
+| API | Synchronous | Asynchronous |
+| Main-thread impact | Large/frequent operations can block the main thread | Designed for asynchronous database operations |
+| Data organization | Simple keys | Object stores, keys, indexes |
+| Transactions | No database transactions | Yes |
+| Query capability | Read by key; app manages lookup logic | Key/index-based lookups |
+| Capacity | Usually several MB | Larger, browser-managed quota |
+| Best use | Small preferences and settings | Large structured data and offline records |
+| Example | Save selected theme | Save offline orders, drafts, or records |
+
+**Key interview point:** Use `localStorage` for small and simple values. Use IndexedDB when you need structured data, indexes, transactions, or larger offline datasets.
+
+## C. IndexedDB vs Cache Storage
+
+| Comparison point | IndexedDB | Cache Storage |
+|---|---|---|
+| Main purpose | Client-side database | Store network request/response pairs |
+| Stores | Structured application data | `Request` and `Response` objects |
+| API | Asynchronous | Asynchronous |
+| Query model | Object stores, keys, indexes | Match requests and URLs |
+| Common usage | Offline records, drafts, structured data | HTML, CSS, JS, images, selected API responses |
+| Service Worker required? | No | No, but commonly used with one |
+| Best fit | Application data | Network-resource caching |
+| Example | Store an offline inspection report | Cache the app shell and static assets |
+
+**Key interview point:** IndexedDB stores application data. Cache Storage stores request/response pairs. They can be used together in an offline-first application.
+
+## D. Browser storage vs React state
+
+| Comparison point | Browser storage | React state |
+|---|---|---|
+| Where data lives | Browser-managed storage | JavaScript memory |
+| Survives component re-render? | Yes | Yes |
+| Survives full page reload? | Depends on storage type | No, normally resets |
+| Persists across browser restart? | Depends on storage type | No |
+| Triggers React re-render automatically? | No | Yes, when state is updated |
+| Typical access | Browser storage APIs | React hooks/context/store |
+| Best use | Data that must persist | Current UI and application state |
+| Example | Remember theme after reopening browser | Track whether a modal is open |
+
+**Important:** Updating `localStorage` does not automatically update React components. If the UI must react immediately, keep the value in React state or use a state-management/persistence integration.
+
+## E. Synchronous vs Asynchronous Storage
+
+| API | Sync / Async | What this means |
+|---|---|---|
+| `localStorage` | Synchronous | Read/write completes before the next JavaScript statement continues |
+| `sessionStorage` | Synchronous | Same blocking behavior as localStorage |
+| `document.cookie` | Synchronous interface | Reading/writing through this API is synchronous |
+| IndexedDB | Asynchronous | Operations complete through requests/promises/events |
+| Cache Storage | Asynchronous | Operations return promises |
+| React state update | Scheduled by React | React manages updates; state is not persistent storage |
+
+## F. Which storage should I choose? — Scenario table
+
+| Real-world requirement | Recommended option | Reason |
+|---|---|---|
+| Remember dark/light theme | localStorage | Small preference that should persist |
+| Remember selected language on this device | localStorage | Simple persistent preference |
+| Keep a multi-step form during one tab session | sessionStorage or React state | Temporary workflow data |
+| Keep a draft after browser restart | IndexedDB or backend | More suitable for durable draft data |
+| Maintain a server login session | Secure, HttpOnly cookie | Browser sends the session cookie to eligible requests; JavaScript cannot read it |
+| Store a large offline dataset | IndexedDB | Structured data, indexes, transactions |
+| Make app assets available offline | Cache Storage + Service Worker | Designed for cached network resources |
+| Keep a modal open/closed | React state | Transient UI state |
+| Cache server data and refetch when stale | TanStack Query | Handles server-state lifecycle and synchronization |
+| Share temporary state across React components | Context, Zustand, or Redux | Shared in-memory application state |
+
+## G. Cookie attributes — Difference table
+
+| Attribute | What it controls | Practical note |
+|---|---|---|
+| `HttpOnly` | JavaScript access | Helps prevent JavaScript from reading the cookie |
+| `Secure` | Transport security | Sends cookie only over HTTPS |
+| `SameSite=Strict` | Cross-site sending | Strong restriction; can affect external navigation flows |
+| `SameSite=Lax` | Cross-site sending | Common balanced default for many session cookies |
+| `SameSite=None` | Cross-site sending | Allows cross-site use; requires `Secure` in modern browsers |
+| `Max-Age` | Lifetime | Defines lifetime in seconds |
+| `Expires` | Expiration time | Defines an absolute expiry date |
+| `Path` | URL path scope | Controls which paths receive the cookie |
+| `Domain` | Host scope | Controls which hosts can receive the cookie; avoid broad scope unless needed |
+
+## H. Common interview traps
+
+| Interview statement | Correct understanding |
+|---|---|
+| "localStorage is secure because it is stored in the browser." | Incorrect. Same-origin JavaScript can access it; XSS can expose it. |
+| "sessionStorage is cleared on refresh." | Incorrect. It normally survives reloads within the same page session. |
+| "Cookies are always safer than localStorage." | Incorrect. Security depends on configuration and architecture. HttpOnly helps against token reading, but cookie-based authentication needs CSRF defenses. |
+| "IndexedDB is sent to the backend automatically." | Incorrect. The application must explicitly read and send data. |
+| "Cache Storage is a database for all app data." | Incorrect. It stores request/response pairs. |
+| "Changing localStorage automatically updates React UI." | Incorrect. React needs state updates or a subscription mechanism. |
+| "Browser storage can be trusted for user roles or prices." | Incorrect. The server must validate authorization and business-critical values. |
+| "All browsers provide exactly the same storage quota." | Incorrect. Quotas and eviction behavior vary by browser and environment. |
+
+# 16. One-minute interview answer
+
+**Question: Explain the different types of frontend storage and when you use them.**
+
+**Sample answer:**
+
+"Frontend applications have multiple storage options. I use localStorage for small, non-sensitive preferences that should persist, such as theme settings. I use sessionStorage for temporary tab-specific workflows, such as a multi-step form. Cookies are useful for server-managed authentication sessions, especially when configured with HttpOnly, Secure, and an appropriate SameSite policy. For larger structured data and offline-first functionality, I use IndexedDB. For caching network resources such as static assets, I use Cache Storage with a Service Worker. For temporary UI state, I use React state or a state-management library. I choose based on persistence, data size, performance, security, and whether the data belongs to the client or server."
